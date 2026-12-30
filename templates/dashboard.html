@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student Dashboard | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('dashboard') }}" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('logout') }}" class="nav-btn">Logout</a>
+    </nav>
+</header>
+
+<main class="main-content align-top">
+    <div class="quiz-container">
+        <h1>Computer Fundamentals</h1>
+        <p class="subtitle">Welcome, <strong>{{ name }}</strong>! Score more than 60% in each unit to unlock the next module.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% for n, u in units.items() %}
+            {% if progress.get(n) and progress[n].passed %}
+                <div class="unit-card cleared">
+                    <div>
+                        <h3>Unit {{ n }}: {{ u.title }}</h3>
+                        <span class="badge badge-success">Cleared &bull; {{ progress[n].score }}/20</span>
+                    </div>
+                    <a href="{{ url_for('unit_page', unit=n) }}" class="btn btn-outline btn-sm">Watch Again</a>
+                </div>
+            {% elif n in open_units %}
+                <div class="unit-card">
+                    <div>
+                        <h3>Unit {{ n }}: {{ u.title }}</h3>
+                        <span class="badge badge-open">In Progress</span>
+                    </div>
+                    <a href="{{ url_for('unit_page', unit=n) }}" class="btn btn-sm">Open Unit</a>
+                </div>
+            {% else %}
+                <div class="unit-card locked">
+                    <div>
+                        <h3>Unit {{ n }}: {{ u.title }}</h3>
+                        <span class="badge badge-locked">Locked &bull; Clear Unit {{ n - 1 }} first</span>
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        {% if certificate_status == 'Generated' %}
+            <div class="message success">
+                <strong>Certificate Generated!</strong> Please check your registered email inbox for your official certificate.
+            </div>
+        {% elif certificate_status == 'Email Failed' %}
+            <div class="message error">
+                Payment verified, but the certificate email failed to send. Please contact support at
+                <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>.
+            </div>
+        {% elif cleared %}
+            <div class="info-box" style="text-align: center;">
+                <h3>Congratulations! You have cleared all units.</h3>
+                <p>You are now eligible to apply for your Skillmate Software Solutions completion certificate.</p>
+                <a href="{{ url_for('payment') }}" class="btn btn-gold" style="max-width: 280px;">Apply for Certificate</a>
+            </div>
+        {% endif %}
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin Dashboard | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- SheetJS for instant Excel (.xlsx) export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<header class="site-header">
+    <a href="#" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Admin Dashboard</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <span style="font-size: 0.9rem; color: #64748b;">Welcome, <strong>{{ session.admin_name }}</strong></span>
+        <a href="{{ url_for('admin_logout') }}" class="nav-btn">Logout</a>
+    </nav>
+</header>
+
+<main class="main-content align-top">
+    <div class="quiz-container card-xl">
+        <div class="admin-header-row">
+            <div>
+                <h2>Student Records &amp; Payment Submissions</h2>
+                <p style="color: #64748b; font-size: 0.95rem;">
+                    View complete student details, sort/filter records, verify UPI transactions, and export to Excel.
+                </p>
+            </div>
+            <button type="button" id="exportExcelBtn" class="btn btn-gold btn-sm export-btn">
+                &#8681; Export to Excel (.xlsx)
+            </button>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <!-- Quick Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-pill">Total Shown: <strong id="statTotal">0</strong></div>
+            <div class="stat-pill pending">Pending: <strong id="statPending">0</strong></div>
+            <div class="stat-pill verified">Verified: <strong id="statVerified">0</strong></div>
+            <div class="stat-pill rejected">Rejected: <strong id="statRejected">0</strong></div>
+        </div>
+
+        <!-- Toolbar: Search, Filter, Sort -->
+        <div class="toolbar">
+            <input type="text"
+                   id="searchInput"
+                   class="toolbar-input"
+                   placeholder="Search by name, reg no, email, or transaction ID...">
+
+            <select id="statusFilter" class="toolbar-select" aria-label="Filter by status">
+                <option value="ALL">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Verified">Verified</option>
+                <option value="Rejected">Rejected</option>
+            </select>
+
+            <select id="sortSelect" class="toolbar-select" aria-label="Sort students">
+                <option value="default">Sort: Default</option>
+                <option value="name-asc">Name (A &rarr; Z)</option>
+                <option value="name-desc">Name (Z &rarr; A)</option>
+                <option value="reg-asc">Register No. (A &rarr; Z)</option>
+                <option value="score-desc">Score (High &rarr; Low)</option>
+                <option value="score-asc">Score (Low &rarr; High)</option>
+                <option value="status-asc">Status (A &rarr; Z)</option>
+            </select>
+        </div>
+
+        <div class="table-wrap">
+            <table id="studentsTable">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="name">Student Name &#8597;</th>
+                        <th class="sortable" data-sort="reg">Register No. &#8597;</th>
+                        <th class="sortable" data-sort="email">Email &#8597;</th>
+                        <th class="sortable" data-sort="score">Test Score &#8597;</th>
+                        <th>Transaction ID</th>
+                        <th class="sortable" data-sort="status">Payment Status &#8597;</th>
+                        <th>Certificate</th>
+                        <th class="no-export">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="studentsTbody">
+                    {% for p in payments %}
+                    <tr class="student-row"
+                        data-name="{{ (p.name or '')|lower }}"
+                        data-reg="{{ (p.college_register_no or '')|lower }}"
+                        data-email="{{ (p.email or '')|lower }}"
+                        data-score="{{ p.test_score if p.test_score is not none else 0 }}"
+                        data-tx="{{ (p.transaction_id or '')|lower }}"
+                        data-status="{{ p.status or 'Pending' }}">
+                        <td><strong>{{ p.name }}</strong></td>
+                        <td>{{ p.college_register_no or 'N/A' }}</td>
+                        <td>{{ p.email }}</td>
+                        <td>{{ p.test_score }}%</td>
+                        <td><code>{{ p.transaction_id }}</code></td>
+                        <td>
+                            <span class="badge {% if p.status == 'Verified' %}badge-verified{% elif p.status == 'Rejected' %}badge-rejected{% else %}badge-pending{% endif %}">
+                                {{ p.status }}
+                            </span>
+                        </td>
+                        <td>{{ p.certificate_status or ('Pending' if p.status != 'Verified' else 'Eligible') }}</td>
+                        <td class="no-export">
+                            {% if p.status == 'Pending' %}
+                                <div class="action-group">
+                                    <form method="POST" action="{{ url_for('review_payment', payment_id=p.payment_id, action='verify') }}">
+                                        <button type="submit" class="btn-sm btn-verify">Verify</button>
+                                    </form>
+                                    <form method="POST" action="{{ url_for('review_payment', payment_id=p.payment_id, action='reject') }}">
+                                        <button type="submit" class="btn-sm btn-reject">Reject</button>
+                                    </form>
+                                </div>
+                            {% else %}
+                                <span style="color: #64748b; font-size: 0.85rem;">Reviewed</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr id="emptyServerRow">
+                        <td colspan="8" style="text-align: center; padding: 28px; color: #64748b;">
+                            No student payment submissions yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Admin Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+<script>
+(function () {
+    const tbody = document.getElementById('studentsTbody');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const sortSelect = document.getElementById('sortSelect');
+    const exportBtn = document.getElementById('exportExcelBtn');
+    const headers = document.querySelectorAll('th.sortable');
+
+    const statTotal = document.getElementById('statTotal');
+    const statPending = document.getElementById('statPending');
+    const statVerified = document.getElementById('statVerified');
+    const statRejected = document.getElementById('statRejected');
+
+    const originalRows = Array.from(tbody.querySelectorAll('tr.student-row'));
+    let currentSortKey = '';
+    let currentSortDir = 'asc';
+
+    function updateStats(visibleRows) {
+        let pending = 0, verified = 0, rejected = 0;
+        visibleRows.forEach(row => {
+            const st = row.dataset.status;
+            if (st === 'Pending') pending++;
+            else if (st === 'Verified') verified++;
+            else if (st === 'Rejected') rejected++;
+        });
+        statTotal.textContent = visibleRows.length;
+        statPending.textContent = pending;
+        statVerified.textContent = verified;
+        statRejected.textContent = rejected;
+    }
+
+    function applyFilterAndSort() {
+        const query = searchInput.value.trim().toLowerCase();
+        const statusVal = statusFilter.value;
+
+        let filtered = originalRows.filter(row => {
+            const matchesStatus = statusVal === 'ALL' || row.dataset.status === statusVal;
+            const hay = `${row.dataset.name} ${row.dataset.reg} ${row.dataset.email} ${row.dataset.tx}`;
+            const matchesQuery = !query || hay.includes(query);
+            return matchesStatus && matchesQuery;
+        });
+
+        const sortMode = sortSelect.value;
+        if (sortMode !== 'default') {
+            const [key, dir] = sortMode.split('-');
+            currentSortKey = key;
+            currentSortDir = dir;
+        }
+
+        if (currentSortKey) {
+            filtered.sort((a, b) => {
+                if (currentSortKey === 'score') {
+                    const diff = parseFloat(a.dataset.score) - parseFloat(b.dataset.score);
+                    return currentSortDir === 'asc' ? diff : -diff;
+                }
+                const valA = a.dataset[currentSortKey] || '';
+                const valB = b.dataset[currentSortKey] || '';
+                return currentSortDir === 'asc'
+                    ? valA.localeCompare(valB)
+                    : valB.localeCompare(valA);
+            });
+        }
+
+        tbody.innerHTML = '';
+        if (filtered.length === 0) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = '<td colspan="8" style="text-align:center; padding:28px; color:#64748b;">No matching student records found.</td>';
+            tbody.appendChild(tr);
+        } else {
+            filtered.forEach(row => tbody.appendChild(row));
+        }
+
+        updateStats(filtered);
+    }
+
+    headers.forEach(th => {
+        th.addEventListener('click', () => {
+            const key = th.dataset.sort;
+            if (currentSortKey === key) {
+                currentSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortKey = key;
+                currentSortDir = key === 'score' ? 'desc' : 'asc';
+            }
+            sortSelect.value = 'default';
+            applyFilterAndSort();
+        });
+    });
+
+    searchInput.addEventListener('input', applyFilterAndSort);
+    statusFilter.addEventListener('change', applyFilterAndSort);
+    sortSelect.addEventListener('change', applyFilterAndSort);
+
+    exportBtn.addEventListener('click', () => {
+        const visibleRows = Array.from(tbody.querySelectorAll('tr.student-row'));
+        if (visibleRows.length === 0) {
+            alert('No student records available to export.');
+            return;
+        }
+
+        const data = visibleRows.map((row, idx) => {
+            const cells = row.querySelectorAll('td');
+            return {
+                'S.No': idx + 1,
+                'Student Name': cells[0].innerText.trim(),
+                'Register No.': cells[1].innerText.trim(),
+                'Email': cells[2].innerText.trim(),
+                'Test Score': cells[3].innerText.trim(),
+                'Transaction ID': cells[4].innerText.trim(),
+                'Payment Status': cells[5].innerText.trim(),
+                'Certificate Status': cells[6].innerText.trim()
+            };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(data);
+        ws['!cols'] = [
+            { wch: 6 }, { wch: 24 }, { wch: 18 }, { wch: 28 },
+            { wch: 12 }, { wch: 22 }, { wch: 16 }, { wch: 18 }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Students');
+
+        const today = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Skillmate_Students_${today}.xlsx`);
+    });
+
+    // Initial render
+    updateStats(originalRows);
+})();
+</script>
+
+</body>
+</html>

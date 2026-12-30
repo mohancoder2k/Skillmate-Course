@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student Registration | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="/" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('login') }}">Student Login</a>
+    </nav>
+</header>
+
+<main class="main-content">
+    <div class="register-container">
+        <h1>Create Student Account</h1>
+        <p class="subtitle">Enroll with Skillmate Software Solutions to begin learning.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('register') }}">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" placeholder="Enter your full name" required>
+
+            <label for="college_register_no">College Register Number</label>
+            <input type="text" id="college_register_no" name="college_register_no" placeholder="Enter your College Register Number" required>
+
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" placeholder="you@example.com" required>
+
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Minimum 8 characters" minlength="8" required>
+
+            <label for="confirm_password">Confirm Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter your password" minlength="8" required>
+
+            <button type="submit" class="btn-gold">Register Account</button>
+        </form>
+
+        <p class="form-footer">
+            Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+        </p>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+</body>
+</html>

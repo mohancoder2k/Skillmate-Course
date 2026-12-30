@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Computational Problem Solving Tutorial Course </title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('dashboard') }}" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    </nav>
+</header>
+
+<main class="main-content align-top">
+    <div class="quiz-container">
+        <h1>Computational Problem Solving</h1>
+        <p class="subtitle">Answer all 100 questions. Passing mark: <strong>More than 60% </strong>.</p>
+
+        <form method="POST">
+            {% for q in questions %}
+            <div class="question-box">
+                <h3>{{ q.id }}. {{ q.question }}</h3>
+                {% for option in q.options %}
+                <label class="option">
+                    <input type="radio" name="q{{ q.id }}" value="{{ option }}" required>
+                    <span>{{ option }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn-gold">Submit Test</button>
+        </form>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+</body>
+</html>

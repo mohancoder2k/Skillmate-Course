@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Certificate Payment | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('dashboard') }}" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    </nav>
+</header>
+
+<main class="main-content align-top">
+    <div class="quiz-container" style="max-width: 580px;">
+        <h1>Certificate Payment</h1>
+        <p class="subtitle">Complete your verification fee to receive your official Skillmate certificate.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% if payment_record %}
+            <div class="info-box">
+                <h3>Payment Status:
+                    <span class="badge {% if payment_record.status == 'Verified' %}badge-verified{% elif payment_record.status == 'Rejected' %}badge-rejected{% else %}badge-pending{% endif %}">
+                        {{ payment_record.status }}
+                    </span>
+                </h3>
+                <p><strong>Transaction ID:</strong> {{ payment_record.transaction_id }}</p>
+
+                {% if payment_record.status == 'Rejected' %}
+                    <p style="margin-top: 8px; color: #991b1b;">
+                        Your previous payment could not be verified. You may submit a new transaction ID below.
+                    </p>
+                {% else %}
+                    <p style="margin-top: 8px;">Please wait for our administrator to verify your payment.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% if not payment_record or payment_record.status == 'Rejected' %}
+            <div class="qr-box">
+                <h3>Scan this UPI QR Code</h3>
+                <img src="{{ url_for('static', filename='images/payment_qr.png') }}" alt="UPI QR Code">
+                <p style="font-size: 0.9rem; color: #64748b;">
+                    After completing the payment of Rs.50 , enter your UPI Transaction ID below for verification.
+                </p>
+            </div>
+
+            <form method="POST">
+                <label for="transaction_id">UPI Transaction ID</label>
+                <input type="text" id="transaction_id" name="transaction_id" placeholder="Enter your Transaction ID" required>
+                <button type="submit" class="btn-gold">Submit Payment Details</button>
+            </form>
+        {% endif %}
+
+        <p class="form-footer">
+            <a href="{{ url_for('dashboard') }}">&larr; Back to Dashboard</a>
+        </p>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Payment Issues? Email:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+</body>
+</html>

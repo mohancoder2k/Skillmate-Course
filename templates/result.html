@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Test Result | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('dashboard') }}" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    </nav>
+</header>
+
+<main class="main-content">
+    <div class="register-container" style="text-align: center;">
+        <h1>Assessment Result</h1>
+
+        <div class="score-circle">
+            <strong>{{ score }}%</strong>
+            <span>{{ correct }}/{{ total }} Correct</span>
+        </div>
+
+        {% if passed %}
+            <div class="message success">
+                <h3>Congratulations! PASSED</h3>
+                <p>You have successfully cleared the course test.</p>
+            </div>
+            <a href="{{ url_for('payment') }}" class="btn btn-gold">Apply for Certificate</a>
+        {% else %}
+            <div class="message error">
+                <h3>Not Cleared</h3>
+                <p>You need more than 60% to clear the course. Review the material and try again.</p>
+            </div>
+            <a href="{{ url_for('quiz') }}" class="btn">Retake Test</a>
+        {% endif %}
+
+        <p class="form-footer">
+            <a href="{{ url_for('dashboard') }}">&larr; Back to Dashboard</a>
+        </p>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+</body>
+</html>

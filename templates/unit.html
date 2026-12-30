@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Unit {{ unit }} | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{{ url_for('dashboard') }}" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+    </nav>
+</header>
+
+<main class="main-content align-top">
+    <div class="quiz-container">
+        <h1>Unit {{ unit }}: {{ info.title }}</h1>
+        <p class="subtitle">Watch the lesson below carefully, then complete the unit assessment to progress.</p>
+
+        <iframe class="video"
+                src="https://www.youtube.com/embed/{{ info.video }}"
+                title="Unit {{ unit }} video"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen></iframe>
+
+        <div id="quiz"
+             data-unit="{{ unit }}"
+             data-next="{{ url_for('unit_page', unit=unit + 1) if has_next else url_for('dashboard') }}">
+        </div>
+
+        <p class="form-footer">
+            <a href="{{ url_for('dashboard') }}">&larr; Return to Student Dashboard</a>
+        </p>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+<script src="{{ url_for('static', filename='js/quiz.js') }}"></script>
+</body>
+</html>
