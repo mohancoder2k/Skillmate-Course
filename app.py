@@ -1,5 +1,6 @@
 import os
 import smtplib
+import tempfile
 from datetime import date
 from email.message import EmailMessage
 import mysql.connector
@@ -582,11 +583,12 @@ def logout():
     return redirect(url_for("login"))
 
 
-def generate_certificate(student_name, certificate_id):
-    os.makedirs("certificates", exist_ok=True)
 
+def generate_certificate(student_name, certificate_id):
+
+    # Save the temporary PDF in Vercel's writable directory.
     file_path = os.path.join(
-        "certificates",
+        "/tmp",
         f"certificate_{certificate_id}.pdf"
     )
 
@@ -634,7 +636,7 @@ def generate_certificate(student_name, certificate_id):
         course_name
     )
 
-    # Completion date, above the existing date label.
+    # Completion date.
     pdf.setFont("Times-Roman", 15)
     pdf.drawCentredString(
         page_width / 2,
