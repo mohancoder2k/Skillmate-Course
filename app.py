@@ -970,7 +970,7 @@ def generate_certificate(student_name, certificate_id):
     pdf.setFont("Times-Roman", 15)
     pdf.drawCentredString(
         page_width / 2,
-        165,
+        175,
         date.today().strftime("%d-%m-%Y")
     )
 
