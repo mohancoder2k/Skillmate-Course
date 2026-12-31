@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verification | Skillmate Software Solutions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <a href="/" class="brand">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        <div class="brand-text">
+            <strong>SKILLMATE</strong>
+            <span>Software Solutions</span>
+        </div>
+    </a>
+    <nav class="nav-links">
+        <a href="{{ url_for('login') }}">Student Login</a>
+    </nav>
+</header>
+
+<main class="main-content">
+    <div class="register-container">
+        <div class="brand-center">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        </div>
+        <h1>Verify Your Email</h1>
+        <p class="subtitle">
+            Enter your email address and the 6-digit OTP sent by Skillmate to activate your account.
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('verify_registration') }}">
+            <label for="email">Email Address</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter your registered email"
+                required
+            >
+
+            <label for="otp">6-Digit OTP</label>
+            <input
+                type="text"
+                id="otp"
+                name="otp"
+                placeholder="Enter 6-digit OTP"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                style="letter-spacing: 3px; font-weight: 600; text-align: center;"
+                required
+            >
+
+            <button type="submit" class="btn-gold">Verify Email &amp; Register</button>
+        </form>
+
+        <p class="form-footer">
+            Didn't receive the OTP?
+            <a href="{{ url_for('register') }}">Register again</a>
+        </p>
+    </div>
+</main>
+
+<footer class="site-footer">
+    &copy; Skillmate Software Solutions | Support:
+    <a href="mailto:skillmatesolutions@gmail.com">skillmatesolutions@gmail.com</a>
+</footer>
+
+</body>
+</html>

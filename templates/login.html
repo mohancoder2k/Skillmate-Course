@@ -41,7 +41,11 @@
 
             <label for="password">Password</label>
             <input type="password" id="password" name="password" placeholder="Enter your password" required>
-
+<p>
+    <a href="{{ url_for('forgot_password') }}">
+        Forgot Password?
+    </a>
+</p>
             <button type="submit">Sign In</button>
         </form>
 

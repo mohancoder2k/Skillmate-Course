@@ -53,79 +53,137 @@
         </div>
 
         <!-- Toolbar: Search, Filter, Sort -->
-        <div class="toolbar">
-            <input type="text"
-                   id="searchInput"
-                   class="toolbar-input"
-                   placeholder="Search by name, reg no, email, or transaction ID...">
+       
+<div class="toolbar">
 
-            <select id="statusFilter" class="toolbar-select" aria-label="Filter by status">
-                <option value="ALL">All Statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Verified">Verified</option>
-                <option value="Rejected">Rejected</option>
-            </select>
+    <input type="text"
+           id="searchInput"
+           class="toolbar-input"
+           placeholder="Search name, reg no, email, transaction ID...">
 
-            <select id="sortSelect" class="toolbar-select" aria-label="Sort students">
-                <option value="default">Sort: Default</option>
-                <option value="name-asc">Name (A &rarr; Z)</option>
-                <option value="name-desc">Name (Z &rarr; A)</option>
-                <option value="reg-asc">Register No. (A &rarr; Z)</option>
-                <option value="score-desc">Score (High &rarr; Low)</option>
-                <option value="score-asc">Score (Low &rarr; High)</option>
-                <option value="status-asc">Status (A &rarr; Z)</option>
-            </select>
-        </div>
+    <select id="yearFilter" class="toolbar-select">
+        <option value="ALL">All Years</option>
+        <option value="1">I Year</option>
+        <option value="2">II Year</option>
+        <option value="3">III Year</option>
+        <option value="4">IV Year</option>
+    </select>
+
+    <select id="sectionFilter" class="toolbar-select">
+        <option value="ALL">All Sections</option>
+        <option value="A">Section A</option>
+        <option value="B">Section B</option>
+        <option value="C">Section C</option>
+        <option value="D">Section D</option>
+    </select>
+
+    <select id="statusFilter" class="toolbar-select">
+        <option value="ALL">All Statuses</option>
+        <option value="Pending">Pending</option>
+        <option value="Verified">Verified</option>
+        <option value="Rejected">Rejected</option>
+    </select>
+
+    <select id="sortSelect" class="toolbar-select">
+        <option value="default">Sort: Default</option>
+        <option value="name-asc">Name (A → Z)</option>
+        <option value="name-desc">Name (Z → A)</option>
+        <option value="reg-asc">Register No. (A → Z)</option>
+        <option value="score-desc">Score (High → Low)</option>
+        <option value="score-asc">Score (Low → High)</option>
+        <option value="status-asc">Status (A → Z)</option>
+    </select>
+
+</div>
+
 
         <div class="table-wrap">
             <table id="studentsTable">
                 <thead>
-                    <tr>
-                        <th class="sortable" data-sort="name">Student Name &#8597;</th>
-                        <th class="sortable" data-sort="reg">Register No. &#8597;</th>
-                        <th class="sortable" data-sort="email">Email &#8597;</th>
-                        <th class="sortable" data-sort="score">Test Score &#8597;</th>
-                        <th>Transaction ID</th>
-                        <th class="sortable" data-sort="status">Payment Status &#8597;</th>
-                        <th>Certificate</th>
-                        <th class="no-export">Action</th>
-                    </tr>
+                   
+<tr>
+    <th class="sortable" data-sort="name">Student Name &#8597;</th>
+    <th class="sortable" data-sort="reg">Register No. &#8597;</th>
+    <th>Department</th>
+    <th>Year</th>
+    <th>Section</th>
+    <th class="sortable" data-sort="email">Email &#8597;</th>
+    <th class="sortable" data-sort="score">Test Score &#8597;</th>
+    <th>Transaction ID</th>
+    <th class="sortable" data-sort="status">Payment Status &#8597;</th>
+    <th>Certificate</th>
+    <th class="no-export">Action</th>
+</tr>
+
                 </thead>
                 <tbody id="studentsTbody">
                     {% for p in payments %}
-                    <tr class="student-row"
-                        data-name="{{ (p.name or '')|lower }}"
-                        data-reg="{{ (p.college_register_no or '')|lower }}"
-                        data-email="{{ (p.email or '')|lower }}"
-                        data-score="{{ p.test_score if p.test_score is not none else 0 }}"
-                        data-tx="{{ (p.transaction_id or '')|lower }}"
-                        data-status="{{ p.status or 'Pending' }}">
-                        <td><strong>{{ p.name }}</strong></td>
-                        <td>{{ p.college_register_no or 'N/A' }}</td>
-                        <td>{{ p.email }}</td>
-                        <td>{{ p.test_score }}%</td>
-                        <td><code>{{ p.transaction_id }}</code></td>
-                        <td>
-                            <span class="badge {% if p.status == 'Verified' %}badge-verified{% elif p.status == 'Rejected' %}badge-rejected{% else %}badge-pending{% endif %}">
-                                {{ p.status }}
-                            </span>
-                        </td>
-                        <td>{{ p.certificate_status or ('Pending' if p.status != 'Verified' else 'Eligible') }}</td>
-                        <td class="no-export">
-                            {% if p.status == 'Pending' %}
-                                <div class="action-group">
-                                    <form method="POST" action="{{ url_for('review_payment', payment_id=p.payment_id, action='verify') }}">
-                                        <button type="submit" class="btn-sm btn-verify">Verify</button>
-                                    </form>
-                                    <form method="POST" action="{{ url_for('review_payment', payment_id=p.payment_id, action='reject') }}">
-                                        <button type="submit" class="btn-sm btn-reject">Reject</button>
-                                    </form>
-                                </div>
-                            {% else %}
-                                <span style="color: #64748b; font-size: 0.85rem;">Reviewed</span>
-                            {% endif %}
-                        </td>
-                    </tr>
+                   
+<tr class="student-row"
+    data-name="{{ (p.name or '')|lower }}"
+    data-reg="{{ (p.college_register_no or '')|lower }}"
+    data-department="{{ (p.department or '')|lower }}"
+    data-year="{{ p.year or '' }}"
+    data-section="{{ (p.section or '')|lower }}"
+    data-email="{{ (p.email or '')|lower }}"
+    data-score="{{ p.test_score if p.test_score is not none else 0 }}"
+    data-tx="{{ (p.transaction_id or '')|lower }}"
+    data-status="{{ p.status or 'Pending' }}">
+
+    <td><strong>{{ p.name or 'N/A' }}</strong></td>
+
+    <td>{{ p.college_register_no or 'N/A' }}</td>
+
+    <td>{{ p.department or 'N/A' }}</td>
+
+    <td>{{ p.year or 'N/A' }}</td>
+
+    <td>{{ p.section or 'N/A' }}</td>
+
+    <td>{{ p.email or 'N/A' }}</td>
+
+    <td>{{ p.test_score if p.test_score is not none else 0 }}%</td>
+
+    <td><code>{{ p.transaction_id or 'N/A' }}</code></td>
+
+    <td>
+        <span class="badge {% if p.status == 'Verified' %}badge-verified{% elif p.status == 'Rejected' %}badge-rejected{% else %}badge-pending{% endif %}">
+            {{ p.status or 'Pending' }}
+        </span>
+    </td>
+
+    <td>
+        {{ p.certificate_status or 'Not Generated' }}
+    </td>
+
+    <td class="no-export">
+        {% if p.status == 'Pending' %}
+            <div class="action-group">
+
+                <form method="POST"
+                      action="{{ url_for('review_payment', payment_id=p.payment_id, action='verify') }}">
+                    <button type="submit" class="btn-sm btn-verify">
+                        Verify
+                    </button>
+                </form>
+
+                <form method="POST"
+                      action="{{ url_for('review_payment', payment_id=p.payment_id, action='reject') }}">
+                    <button type="submit" class="btn-sm btn-reject">
+                        Reject
+                    </button>
+                </form>
+
+            </div>
+        {% else %}
+            <span style="color: #64748b; font-size: 0.85rem;">
+                Reviewed
+            </span>
+        {% endif %}
+    </td>
+
+</tr>
+
                     {% else %}
                     <tr id="emptyServerRow">
                         <td colspan="8" style="text-align: center; padding: 28px; color: #64748b;">
@@ -158,6 +216,9 @@
     const statVerified = document.getElementById('statVerified');
     const statRejected = document.getElementById('statRejected');
 
+    const yearFilter = document.getElementById('yearFilter');
+const sectionFilter = document.getElementById('sectionFilter');
+
     const originalRows = Array.from(tbody.querySelectorAll('tr.student-row'));
     let currentSortKey = '';
     let currentSortDir = 'asc';
@@ -176,49 +237,93 @@
         statRejected.textContent = rejected;
     }
 
-    function applyFilterAndSort() {
-        const query = searchInput.value.trim().toLowerCase();
-        const statusVal = statusFilter.value;
+    
+function applyFilterAndSort() {
+    const query = searchInput.value.trim().toLowerCase();
+    const statusVal = statusFilter.value;
+    const yearVal = yearFilter.value;
+    const sectionVal = sectionFilter.value;
 
-        let filtered = originalRows.filter(row => {
-            const matchesStatus = statusVal === 'ALL' || row.dataset.status === statusVal;
-            const hay = `${row.dataset.name} ${row.dataset.reg} ${row.dataset.email} ${row.dataset.tx}`;
-            const matchesQuery = !query || hay.includes(query);
-            return matchesStatus && matchesQuery;
-        });
+    let filtered = originalRows.filter(row => {
 
-        const sortMode = sortSelect.value;
-        if (sortMode !== 'default') {
-            const [key, dir] = sortMode.split('-');
-            currentSortKey = key;
-            currentSortDir = dir;
-        }
+        const matchesStatus =
+            statusVal === 'ALL' ||
+            row.dataset.status === statusVal;
 
-        if (currentSortKey) {
-            filtered.sort((a, b) => {
-                if (currentSortKey === 'score') {
-                    const diff = parseFloat(a.dataset.score) - parseFloat(b.dataset.score);
-                    return currentSortDir === 'asc' ? diff : -diff;
-                }
-                const valA = a.dataset[currentSortKey] || '';
-                const valB = b.dataset[currentSortKey] || '';
-                return currentSortDir === 'asc'
-                    ? valA.localeCompare(valB)
-                    : valB.localeCompare(valA);
-            });
-        }
+        const matchesYear =
+            yearVal === 'ALL' ||
+            row.dataset.year === yearVal;
 
-        tbody.innerHTML = '';
-        if (filtered.length === 0) {
-            const tr = document.createElement('tr');
-            tr.innerHTML = '<td colspan="8" style="text-align:center; padding:28px; color:#64748b;">No matching student records found.</td>';
-            tbody.appendChild(tr);
-        } else {
-            filtered.forEach(row => tbody.appendChild(row));
-        }
+        const matchesSection =
+            sectionVal === 'ALL' ||
+            row.dataset.section.toUpperCase() === sectionVal;
 
-        updateStats(filtered);
+        const hay = `
+            ${row.dataset.name}
+            ${row.dataset.reg}
+            ${row.dataset.department}
+            ${row.dataset.year}
+            ${row.dataset.section}
+            ${row.dataset.email}
+            ${row.dataset.tx}
+        `.toLowerCase();
+
+        const matchesQuery = !query || hay.includes(query);
+
+        return matchesStatus &&
+               matchesYear &&
+               matchesSection &&
+               matchesQuery;
+    });
+
+    const sortMode = sortSelect.value;
+
+    if (sortMode !== 'default') {
+        const [key, dir] = sortMode.split('-');
+        currentSortKey = key;
+        currentSortDir = dir;
     }
+
+    if (currentSortKey) {
+        filtered.sort((a, b) => {
+            if (currentSortKey === 'score') {
+                const diff =
+                    parseFloat(a.dataset.score) -
+                    parseFloat(b.dataset.score);
+
+                return currentSortDir === 'asc' ? diff : -diff;
+            }
+
+            const valA = a.dataset[currentSortKey] || '';
+            const valB = b.dataset[currentSortKey] || '';
+
+            return currentSortDir === 'asc'
+                ? valA.localeCompare(valB)
+                : valB.localeCompare(valA);
+        });
+    }
+
+    tbody.innerHTML = '';
+
+    if (filtered.length === 0) {
+        const tr = document.createElement('tr');
+
+        tr.innerHTML = `
+            <td colspan="11"
+                style="text-align:center; padding:28px; color:#64748b;">
+                No matching student records found.
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+
+    } else {
+        filtered.forEach(row => tbody.appendChild(row));
+    }
+
+    updateStats(filtered);
+}
+
 
     headers.forEach(th => {
         th.addEventListener('click', () => {
@@ -234,10 +339,11 @@
         });
     });
 
-    searchInput.addEventListener('input', applyFilterAndSort);
-    statusFilter.addEventListener('change', applyFilterAndSort);
-    sortSelect.addEventListener('change', applyFilterAndSort);
-
+searchInput.addEventListener('input', applyFilterAndSort);
+yearFilter.addEventListener('change', applyFilterAndSort);
+sectionFilter.addEventListener('change', applyFilterAndSort);
+statusFilter.addEventListener('change', applyFilterAndSort);
+sortSelect.addEventListener('change', applyFilterAndSort);
     exportBtn.addEventListener('click', () => {
         const visibleRows = Array.from(tbody.querySelectorAll('tr.student-row'));
         if (visibleRows.length === 0) {
@@ -247,23 +353,35 @@
 
         const data = visibleRows.map((row, idx) => {
             const cells = row.querySelectorAll('td');
-            return {
-                'S.No': idx + 1,
-                'Student Name': cells[0].innerText.trim(),
-                'Register No.': cells[1].innerText.trim(),
-                'Email': cells[2].innerText.trim(),
-                'Test Score': cells[3].innerText.trim(),
-                'Transaction ID': cells[4].innerText.trim(),
-                'Payment Status': cells[5].innerText.trim(),
-                'Certificate Status': cells[6].innerText.trim()
-            };
+          return {
+    'S.No': idx + 1,
+    'Student Name': cells[0].innerText.trim(),
+    'Register No.': cells[1].innerText.trim(),
+    'Department': cells[2].innerText.trim(),
+    'Year': cells[3].innerText.trim(),
+    'Section': cells[4].innerText.trim(),
+    'Email': cells[5].innerText.trim(),
+    'Test Score': cells[6].innerText.trim(),
+    'Transaction ID': cells[7].innerText.trim(),
+    'Payment Status': cells[8].innerText.trim(),
+    'Certificate Status': cells[9].innerText.trim()
+};
         });
 
         const ws = XLSX.utils.json_to_sheet(data);
-        ws['!cols'] = [
-            { wch: 6 }, { wch: 24 }, { wch: 18 }, { wch: 28 },
-            { wch: 12 }, { wch: 22 }, { wch: 16 }, { wch: 18 }
-        ];
+       ws['!cols'] = [
+    { wch: 6 },
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 15 },
+    { wch: 8 },
+    { wch: 12 },
+    { wch: 28 },
+    { wch: 12 },
+    { wch: 22 },
+    { wch: 16 },
+    { wch: 20 }
+];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Students');
 

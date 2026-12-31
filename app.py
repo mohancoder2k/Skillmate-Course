@@ -1,7 +1,10 @@
 import os
 import smtplib
+import hmac
+import hashlib
 import tempfile
-from datetime import date
+import secrets
+from datetime import date, timedelta, datetime
 from email.message import EmailMessage
 import mysql.connector
 from reportlab.pdfgen import canvas
@@ -27,20 +30,34 @@ def home():
     return render_template("index.html")
 
 
-# STUDENT REGISTRATION
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
 
     if request.method == "POST":
 
         name = request.form.get("name", "").strip()
+        college_register_no = request.form.get(
+            "college_register_no", ""
+        ).strip().upper()
+
+        department = request.form.get("department", "").strip()
+        year = request.form.get("year", "").strip()
+        section = request.form.get("section", "").strip()
+
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
-        college_register_no = request.form.get("college_register_no", "").strip().upper()
 
-        if not name or not email or not password:
+        if not all([
+            name, college_register_no, department,
+            year, section, email, password
+        ]):
             flash("All fields are required!", "error")
+            return redirect(url_for("register"))
+
+        if not year.isdigit() or int(year) not in (1, 2, 3, 4):
+            flash("Please select a valid year.", "error")
             return redirect(url_for("register"))
 
         if password != confirm_password:
@@ -51,38 +68,198 @@ def register():
             flash("Password must contain at least 8 characters!", "error")
             return redirect(url_for("register"))
 
-        hashed_password = generate_password_hash(password)
-
         conn = get_db_connection()
-        cursor = conn.cursor()
+        cursor = conn.cursor(dictionary=True)
 
         try:
-            cursor.execute(
-                """INSERT INTO users
-                (name, college_register_no, email, password_hash)
-                VALUES (%s, %s, %s, %s)""",
-                (name, college_register_no, email, hashed_password)
-            )
+            cursor.execute("""
+                SELECT id FROM users
+                WHERE email = %s OR college_register_no = %s
+            """, (email, college_register_no))
+
+            if cursor.fetchone():
+                flash(
+                    "Email or college register number is already registered!",
+                    "error"
+                )
+                return redirect(url_for("register"))
+
+            otp = f"{secrets.randbelow(1000000):06d}"
+            otp_hash = hash_registration_otp(otp)
+
+            hashed_password = generate_password_hash(password)
+
+            cursor.execute("""
+                DELETE FROM pending_registrations
+                WHERE email = %s OR college_register_no = %s
+            """, (email, college_register_no))
+
+            cursor.execute("""
+                INSERT INTO pending_registrations
+                (
+                    name, college_register_no, department,
+                    year, section, email, password_hash,
+                    otp_hash, otp_expires_at, attempts
+                )
+                VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s,
+                    DATE_ADD(NOW(), INTERVAL 5 MINUTE), 0
+                )
+            """, (
+                name, college_register_no, department,
+                int(year), section, email, hashed_password,
+                otp_hash
+            ))
 
             conn.commit()
 
-            flash("Registration successful! Please login.", "success")
-            return redirect(url_for("login"))
+            try:
+                send_registration_otp(email, name, otp)
 
-        except Exception as e:
+            except Exception:
+                app.logger.exception("Registration OTP email failed")
+
+                cursor.execute("""
+                    DELETE FROM pending_registrations
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                flash(
+                    "Unable to send verification email. Please try again.",
+                    "error"
+                )
+                return redirect(url_for("register"))
+
+            flash("OTP sent to your email address!", "success")
+            return redirect(url_for("verify_registration"))
+
+        except Exception:
             conn.rollback()
-
-            if getattr(e, "errno", None) == 1062:
-                flash("Email already registered!", "error")
-            else:
-                app.logger.exception("Registration error")
-                flash("Registration failed.", "error")
+            app.logger.exception("Registration error")
+            flash("Registration failed. Please try again.", "error")
 
         finally:
             cursor.close()
             conn.close()
 
     return render_template("register.html")
+
+
+@app.route("/verify-registration", methods=["GET", "POST"])
+def verify_registration():
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip().lower()
+        otp = request.form.get("otp", "").strip()
+
+        if not email or not otp.isdigit() or len(otp) != 6:
+            flash("Enter a valid 6-digit OTP.", "error")
+            return redirect(url_for("verify_registration"))
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        try:
+            cursor.execute("""
+                SELECT *,
+                       (otp_expires_at <= NOW()) AS is_expired
+                FROM pending_registrations
+                WHERE email = %s
+            """, (email,))
+
+            pending = cursor.fetchone()
+
+            if not pending:
+                flash(
+                    "Registration not found. Please register again.",
+                    "error"
+                )
+                return redirect(url_for("register"))
+
+            # Check expiry using MySQL's own clock.
+            if pending["is_expired"]:
+                cursor.execute("""
+                    DELETE FROM pending_registrations
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                flash("OTP expired. Please register again.", "error")
+                return redirect(url_for("register"))
+
+            if pending["attempts"] >= 5:
+                cursor.execute("""
+                    DELETE FROM pending_registrations
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                flash(
+                    "Too many incorrect attempts. Please register again.",
+                    "error"
+                )
+                return redirect(url_for("register"))
+
+            submitted_hash = hash_registration_otp(otp)
+
+            if not hmac.compare_digest(
+                submitted_hash,
+                pending["otp_hash"]
+            ):
+                cursor.execute("""
+                    UPDATE pending_registrations
+                    SET attempts = attempts + 1
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                flash("Incorrect OTP. Please try again.", "error")
+                return redirect(url_for("verify_registration"))
+
+            # Create the actual student account.
+            cursor.execute("""
+                INSERT INTO users
+                (
+                    name, college_register_no, department,
+                    year, section, email, password_hash
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """, (
+                pending["name"],
+                pending["college_register_no"],
+                pending["department"],
+                pending["year"],
+                pending["section"],
+                pending["email"],
+                pending["password_hash"]
+            ))
+
+            cursor.execute("""
+                DELETE FROM pending_registrations
+                WHERE email = %s
+            """, (email,))
+
+            conn.commit()
+
+            flash(
+                "Email verified! Registration successful. Please login.",
+                "success"
+            )
+            return redirect(url_for("login"))
+
+        except Exception:
+            conn.rollback()
+            app.logger.exception("OTP verification error")
+
+            flash("Verification failed. Please try again.", "error")
+
+        finally:
+            cursor.close()
+            conn.close()
+
+    return render_template("verify_registration.html")
 
 
 # STUDENT LOGIN
@@ -405,17 +582,27 @@ def admin_dashboard():
         cursor.execute("""
             SELECT
                 payments.id AS payment_id,
+                users.id AS user_id,
                 users.name,
+                users.college_register_no,
+                users.department,
+                users.year,
+                users.section,
                 users.email,
                 users.test_score,
+                users.certificate_status,
                 payments.transaction_id,
                 payments.status,
                 payments.submitted_at
+
             FROM payments
             JOIN users ON payments.user_id = users.id
+
             ORDER BY payments.submitted_at DESC
         """)
+
         payments = cursor.fetchall()
+
     finally:
         cursor.close()
         conn.close()
@@ -424,74 +611,6 @@ def admin_dashboard():
         "admin_dashboard.html",
         payments=payments
     )
-
-
-import os
-
-def create_and_send_certificate(payment_id):
-    conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
-
-    pdf_path = None
-
-    try:
-        cursor.execute("""
-            SELECT users.id AS user_id,
-                   users.name,
-                   users.email,
-                   payments.status
-            FROM payments
-            JOIN users ON payments.user_id = users.id
-            WHERE payments.id = %s
-        """, (payment_id,))
-
-        student = cursor.fetchone()
-
-        if not student or student["status"] != "Verified":
-            raise ValueError("Payment is not verified.")
-
-        # Generate certificate PDF
-        pdf_path = generate_certificate(
-            student["name"],
-            payment_id
-        )
-
-        # Send certificate through email
-        send_certificate_email(
-            student["email"],
-            student["name"],
-            pdf_path
-        )
-
-        # Update certificate details in database
-        cursor.execute("""
-            UPDATE users
-            SET certificate_status = 'Generated',
-                certificate_file = NULL,
-                certificate_sent_at = NOW()
-            WHERE id = %s
-        """, (student["user_id"],))
-
-        conn.commit()
-
-        print("Certificate emailed successfully!")
-
-        # Delete PDF only after successful email and database commit
-        try:
-            if pdf_path and os.path.exists(pdf_path):
-                os.remove(pdf_path)
-                print("Certificate PDF deleted successfully!")
-
-        except OSError as e:
-            print("Could not delete certificate PDF:", e)
-
-    except Exception:
-        conn.rollback()
-        raise
-
-    finally:
-        cursor.close()
-        conn.close()
 
 
 @app.route(
@@ -571,6 +690,217 @@ def review_payment(payment_id, action):
 
     return redirect(url_for("admin_dashboard"))
 
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip().lower()
+
+        if not email:
+            flash("Please enter your registered email.", "error")
+            return redirect(url_for("forgot_password"))
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        try:
+            cursor.execute("""
+                SELECT id FROM users
+                WHERE email = %s
+            """, (email,))
+
+            user = cursor.fetchone()
+
+            if not user:
+                flash(
+                    "No account found with this email address.",
+                    "error"
+                )
+                return redirect(url_for("forgot_password"))
+
+            otp = f"{secrets.randbelow(1000000):06d}"
+            otp_hash = hash_registration_otp(otp)
+
+            cursor.execute("""
+                DELETE FROM password_resets
+                WHERE email = %s
+            """, (email,))
+
+            cursor.execute("""
+                INSERT INTO password_resets
+                (email, otp_hash, otp_expires_at, attempts)
+                VALUES (
+                    %s, %s,
+                    DATE_ADD(NOW(), INTERVAL 5 MINUTE),
+                    0
+                )
+            """, (email, otp_hash))
+
+            conn.commit()
+
+            try:
+                send_password_reset_otp(email, otp)
+
+            except Exception:
+                app.logger.exception("Password reset OTP email failed")
+
+                cursor.execute("""
+                    DELETE FROM password_resets
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                flash(
+                    "Unable to send OTP. Please try again.",
+                    "error"
+                )
+                return redirect(url_for("forgot_password"))
+
+            session["password_reset_email"] = email
+
+            flash("Password reset OTP sent to your email!", "success")
+            return redirect(url_for("reset_password"))
+
+        except Exception:
+            conn.rollback()
+            app.logger.exception("Forgot password error")
+
+            flash("Something went wrong. Please try again.", "error")
+
+        finally:
+            cursor.close()
+            conn.close()
+
+    return render_template("forgot_password.html")
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+
+    email = session.get("password_reset_email")
+
+    if not email:
+        flash("Please request a password reset OTP first.", "error")
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+
+        otp = request.form.get("otp", "").strip()
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not otp.isdigit() or len(otp) != 6:
+            flash("Enter a valid 6-digit OTP.", "error")
+            return redirect(url_for("reset_password"))
+
+        if len(new_password) < 8:
+            flash(
+                "Password must contain at least 8 characters.",
+                "error"
+            )
+            return redirect(url_for("reset_password"))
+
+        if new_password != confirm_password:
+            flash("Passwords do not match!", "error")
+            return redirect(url_for("reset_password"))
+
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        try:
+            cursor.execute("""
+                SELECT *,
+                       (otp_expires_at <= NOW()) AS is_expired
+                FROM password_resets
+                WHERE email = %s
+            """, (email,))
+
+            reset = cursor.fetchone()
+
+            if not reset:
+                session.pop("password_reset_email", None)
+                flash("Reset request not found. Please try again.", "error")
+                return redirect(url_for("forgot_password"))
+
+            if reset["is_expired"]:
+                cursor.execute("""
+                    DELETE FROM password_resets
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                session.pop("password_reset_email", None)
+
+                flash("OTP expired. Please request a new OTP.", "error")
+                return redirect(url_for("forgot_password"))
+
+            if reset["attempts"] >= 5:
+                cursor.execute("""
+                    DELETE FROM password_resets
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                session.pop("password_reset_email", None)
+
+                flash(
+                    "Too many incorrect attempts. Request a new OTP.",
+                    "error"
+                )
+                return redirect(url_for("forgot_password"))
+
+            submitted_hash = hash_registration_otp(otp)
+
+            if not hmac.compare_digest(
+                submitted_hash,
+                reset["otp_hash"]
+            ):
+                cursor.execute("""
+                    UPDATE password_resets
+                    SET attempts = attempts + 1
+                    WHERE email = %s
+                """, (email,))
+                conn.commit()
+
+                flash("Incorrect OTP. Please try again.", "error")
+                return redirect(url_for("reset_password"))
+
+            hashed_password = generate_password_hash(new_password)
+
+            cursor.execute("""
+                UPDATE users
+                SET password_hash = %s
+                WHERE email = %s
+            """, (hashed_password, email))
+
+            cursor.execute("""
+                DELETE FROM password_resets
+                WHERE email = %s
+            """, (email,))
+
+            conn.commit()
+
+            session.pop("password_reset_email", None)
+
+            flash(
+                "Password reset successful! Please login with your new password.",
+                "success"
+            )
+
+            return redirect(url_for("login"))
+
+        except Exception:
+            conn.rollback()
+            app.logger.exception("Password reset error")
+
+            flash("Password reset failed. Please try again.", "error")
+
+        finally:
+            cursor.close()
+            conn.close()
+
+    return render_template("reset_password.html")
+
 
 # LOGOUT
 @app.route("/logout")
@@ -640,7 +970,7 @@ def generate_certificate(student_name, certificate_id):
     pdf.setFont("Times-Roman", 15)
     pdf.drawCentredString(
         page_width / 2,
-        165,
+        100,
         date.today().strftime("%d-%m-%Y")
     )
 
@@ -648,6 +978,85 @@ def generate_certificate(student_name, certificate_id):
 
     return file_path
 
+def send_password_reset_otp(student_email, otp):
+
+    sender_email = os.getenv("SMTP_EMAIL")
+    app_password = os.getenv("SMTP_APP_PASSWORD")
+
+    if not sender_email or not app_password:
+        raise ValueError("Email settings are missing.")
+
+    message = EmailMessage()
+
+    message["Subject"] = "Skillmate - Password Reset OTP"
+    message["From"] = sender_email
+    message["To"] = student_email
+
+    message.set_content(f"""Hello,
+
+We received a request to reset your Skillmate account password.
+
+Your password reset OTP is:
+
+{otp}
+
+This OTP is valid for 5 minutes.
+
+Do not share this OTP with anyone.
+
+If you did not request this password reset, please ignore this email.
+
+Regards,
+Skillmate Software Solutions
+""")
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+        smtp.login(sender_email, app_password)
+        smtp.send_message(message)
+
+
+def send_registration_otp(student_email, student_name, otp):
+
+    sender_email = os.getenv("SMTP_EMAIL")
+    app_password = os.getenv("SMTP_APP_PASSWORD")
+
+    if not sender_email or not app_password:
+        raise ValueError("Email settings are missing.")
+
+    message = EmailMessage()
+    message["Subject"] = "Skillmate - Email Verification OTP"
+    message["From"] = sender_email
+    message["To"] = student_email
+
+    message.set_content(f"""
+Hello {student_name},
+
+Welcome to Skillmate Software Solutions!
+
+Your email verification OTP is:
+
+{otp}
+
+This OTP is valid for 5 minutes.
+
+Do not share this OTP with anyone.
+
+Regards,
+Skillmate Software Solutions
+""")
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+        smtp.login(sender_email, app_password)
+        smtp.send_message(message)
+
+def hash_registration_otp(otp):
+    secret = app.secret_key.encode("utf-8")
+
+    return hmac.new(
+        secret,
+        otp.encode("utf-8"),
+        hashlib.sha256
+    ).hexdigest()
 
 def send_certificate_email(student_email, student_name, pdf_path):
     sender_email = os.getenv("SMTP_EMAIL")

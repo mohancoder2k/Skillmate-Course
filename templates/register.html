@@ -22,7 +22,10 @@
 </header>
 
 <main class="main-content">
-    <div class="register-container">
+    <div class="register-container register-wide">
+        <div class="brand-center">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Skillmate Logo">
+        </div>
         <h1>Create Student Account</h1>
         <p class="subtitle">Enroll with Skillmate Software Solutions to begin learning.</p>
 
@@ -33,26 +36,73 @@
         {% endwith %}
 
         <form method="POST" action="{{ url_for('register') }}">
-            <label for="name">Full Name</label>
-            <input type="text" id="name" name="name" placeholder="Enter your full name" required>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" name="name"
+                           placeholder="Enter your full name" required>
+                </div>
 
-            <label for="college_register_no">College Register Number</label>
-            <input type="text" id="college_register_no" name="college_register_no" placeholder="Enter your College Register Number" required>
+                <div class="form-group">
+                    <label for="college_register_no">College Register Number</label>
+                    <input type="text" id="college_register_no"
+                           name="college_register_no"
+                           placeholder="Enter Register Number" required>
+                </div>
 
-            <label for="email">Email Address</label>
-            <input type="email" id="email" name="email" placeholder="you@example.com" required>
+                <div class="form-group">
+                    <label for="department">Department</label>
+                    <input type="text" id="department" name="department"
+                           placeholder="e.g., CSE, ECE, IT" required>
+                </div>
 
-            <label for="password">Password</label>
-            <input type="password" id="password" name="password" placeholder="Minimum 8 characters" minlength="8" required>
+                <div class="form-group">
+                    <label for="year">Year of Study</label>
+                    <select id="year" name="year" required>
+                        <option value="">Select Year</option>
+                        <option value="1">1st Year</option>
+                        <option value="2">2nd Year</option>
+                        <option value="3">3rd Year</option>
+                        <option value="4">4th Year</option>
+                    </select>
+                </div>
 
-            <label for="confirm_password">Confirm Password</label>
-            <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter your password" minlength="8" required>
+                <div class="form-group">
+                    <label for="section">Section</label>
+                    <input type="text" id="section" name="section"
+                           placeholder="e.g., A, B, C" required>
+                </div>
 
-            <button type="submit" class="btn-gold">Register Account</button>
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email"
+                           placeholder="you@example.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password"
+                           placeholder="Minimum 8 characters"
+                           minlength="8" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <input type="password" id="confirm_password"
+                           name="confirm_password"
+                           placeholder="Re-enter your password"
+                           minlength="8" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-gold">
+                Continue to Email Verification
+            </button>
         </form>
 
         <p class="form-footer">
-            Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+            Already have an account?
+            <a href="{{ url_for('login') }}">Sign in</a>
         </p>
     </div>
 </main>
