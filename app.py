@@ -1097,6 +1097,78 @@ Skillmate Software Solution
         smtp.login(sender_email, app_password)
         smtp.send_message(message)
 
+
+def create_and_send_certificate(payment_id):
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    pdf_path = None
+
+    try:
+        # Fetch student and payment details
+        cursor.execute("""
+            SELECT
+                users.id AS user_id,
+                users.name,
+                users.email,
+                payments.status
+            FROM payments
+            JOIN users ON payments.user_id = users.id
+            WHERE payments.id = %s
+        """, (payment_id,))
+
+        student = cursor.fetchone()
+
+        if not student:
+            raise ValueError("Payment record not found.")
+
+        if student["status"] != "Verified":
+            raise ValueError("Payment is not verified.")
+
+        # Generate certificate PDF
+        pdf_path = generate_certificate(
+            student["name"],
+            payment_id
+        )
+
+        # Email certificate to student
+        send_certificate_email(
+            student["email"],
+            student["name"],
+            pdf_path
+        )
+
+        # Update certificate status after successful email
+        cursor.execute("""
+            UPDATE users
+            SET certificate_status = 'Generated',
+                certificate_file = NULL,
+                certificate_sent_at = NOW()
+            WHERE id = %s
+        """, (student["user_id"],))
+
+        conn.commit()
+
+        print("Certificate generated and emailed successfully!")
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        # Remove temporary PDF whether email succeeds or fails
+        if pdf_path and os.path.exists(pdf_path):
+            try:
+                os.remove(pdf_path)
+                print("Temporary certificate PDF deleted.")
+            except OSError as error:
+                print("Certificate cleanup error:", error)
+
+        cursor.close()
+        conn.close()
+
+
 @app.route(
     "/admin/resend-certificate/<int:payment_id>",
     methods=["POST"]
